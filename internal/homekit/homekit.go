@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/brutella/hap"
-	"github.com/brutella/hap/accessory"
-	"github.com/brutella/hap/service"
+	"github.com/cswank/hap"
+	"github.com/cswank/hap/accessory"
+	"github.com/cswank/hap/service"
 	"github.com/cswank/quimby/internal/config"
 	"github.com/cswank/quimby/internal/schema"
 	"github.com/kelseyhightower/envconfig"
@@ -104,7 +104,12 @@ func New() (*Homekit, error) {
 		return nil, err
 	}
 
-	go h.start()
+	srv, err := h.server()
+	if err != nil {
+		return nil, err
+	}
+
+	go h.serve(srv)
 
 	return h, nil
 }
@@ -119,7 +124,11 @@ func (h *Homekit) Update(msg schema.Message) {
 	}
 }
 
-func (h *Homekit) start() {
+// server builds the accessories and the hap server. It runs before serve
+// so that storage errors (unreadable store, failed migration, unable to
+// persist the config version) are returned from New instead of crashing
+// the process from a goroutine.
+func (h *Homekit) server() (*hap.Server, error) {
 	bridge := accessory.NewBridge(accessory.Info{Name: "Quimby"})
 
 	var ac []*accessory.A
@@ -138,14 +147,20 @@ func (h *Homekit) start() {
 	st := hap.NewFsStore(h.cfg.Store)
 	srv, err := hap.NewServer(st, bridge.A, ac...)
 	if err != nil {
-		log.Panic(fmt.Errorf("unable to create new server: %s", err))
+		return nil, fmt.Errorf("unable to create homekit server (store %s): %w", h.cfg.Store, err)
 	}
 
 	srv.Pin = h.cfg.Pin
 	srv.Addr = fmt.Sprintf("0.0.0.0:%s", h.cfg.Port)
-	if err := srv.ListenAndServe(context.Background()); err != nil {
-		log.Panic(fmt.Errorf("unable to listenandserve: %s", err))
-	}
+	return srv, nil
+}
+
+// serve runs the hap server. The server only stops when it fails (e.g. the
+// dnssd responder stopped and controllers can no longer discover it), so
+// exit and let the service manager restart quimby.
+func (h *Homekit) serve(srv *hap.Server) {
+	err := srv.ListenAndServe(context.Background())
+	log.Fatalf("homekit server stopped: %v", err)
 }
 
 func (h *Homekit) stereo() *accessory.A {
@@ -271,6 +286,7 @@ func (h *Homekit) sendCommand(msg schema.Message, host string) {
 	json.NewEncoder(&buf).Encode(msg)
 	resp, err := http.Post(fmt.Sprintf("%s/gadgets", host), "application/json", &buf)
 	if err != nil {
+		log.Printf("unable to send '%s' to %s: %s", msg.Body, host, err)
 		return
 	}
 	defer resp.Body.Close()

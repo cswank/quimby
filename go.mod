@@ -4,7 +4,7 @@ go 1.23
 
 require (
 	github.com/asdine/storm v2.1.2+incompatible
-	github.com/brutella/hap v0.0.35
+	github.com/cswank/hap v0.0.36
 	github.com/go-chi/chi v1.5.4
 	github.com/gorilla/securecookie v1.1.1
 	github.com/gorilla/websocket v1.5.0
