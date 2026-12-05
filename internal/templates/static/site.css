@@ -51,6 +51,13 @@ svg#menu-icon path {
   color: green;
 }
 
+.start-at {
+  margin-left: 5px;
+  font-size: smaller;
+  color: #999;
+  cursor: pointer;
+}
+
 ul#steps {
   list-style: none;
   line-height:75%;
