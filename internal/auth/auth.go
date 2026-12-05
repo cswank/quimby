@@ -3,7 +3,10 @@ package auth
 import (
 	"crypto"
 	"errors"
+	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/cswank/quimby/internal/config"
@@ -16,6 +19,13 @@ import (
 
 const (
 	week = 24 * 7 * time.Hour
+)
+
+var (
+	// keyFiles are the cryptoengine files that encrypt each user's
+	// two factor secret.  cryptoengine quietly generates new ones when
+	// they are missing, which makes every existing secret unreadable.
+	keyFiles = []string{"quimby_salt.key", "quimby_secret.key"}
 )
 
 type Auth struct {
@@ -102,4 +112,26 @@ func tfa(username string) ([]byte, []byte, error) {
 
 	qr, err := otp.QR()
 	return data, qr, err
+}
+
+// KeyPath is where cryptoengine keeps its keys.
+func KeyPath() string {
+	if p := os.Getenv("SEC51_KEYPATH"); p != "" {
+		return p
+	}
+	return "keys"
+}
+
+// CheckKeys returns an error if the keys that encrypt the two
+// factor secrets are missing.
+func CheckKeys() error {
+	dir := KeyPath()
+	for _, f := range keyFiles {
+		pth := filepath.Join(dir, f)
+		if _, err := os.Stat(pth); err != nil {
+			abs, _ := filepath.Abs(pth)
+			return fmt.Errorf("two factor key %s is missing (set SEC51_KEYPATH to the folder that holds the quimby_*.key files): %w", abs, err)
+		}
+	}
+	return nil
 }

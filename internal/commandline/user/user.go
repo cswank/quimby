@@ -14,6 +14,19 @@ import (
 )
 
 func Create(r *repository.User, username string) {
+	if err := auth.CheckKeys(); err != nil {
+		users, uerr := r.GetAll()
+		if uerr != nil {
+			log.Fatal(uerr)
+		}
+		// new keys are only safe when no user has a secret
+		// encrypted with the old ones.
+		if len(users) > 0 {
+			log.Fatal(err)
+		}
+		fmt.Printf("creating new two factor keys in %s\n", auth.KeyPath())
+	}
+
 	fmt.Print("Enter password: ")
 	pw, err := terminal.ReadPassword(int(syscall.Stdin))
 	if err != nil {

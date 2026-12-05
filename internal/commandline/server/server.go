@@ -16,6 +16,10 @@ func Start(cfg config.Config, g *repository.Gadget, u *repository.User) {
 		log.Fatal(err)
 	}
 
+	if err := auth.CheckKeys(); err != nil {
+		log.Fatal(err)
+	}
+
 	a := auth.New(u)
 	hc, err := homekit.New()
 	if err != nil {
