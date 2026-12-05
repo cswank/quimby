@@ -19,8 +19,10 @@ func (e ErrUnauthorized) Error() string {
 	return e.err.Error()
 }
 
-func NewErrUnauthorized(err error) *ErrUnauthorized {
-	if err != nil {
+// NewErrUnauthorized returns nil when err is nil.  It returns
+// error rather than *ErrUnauthorized so a nil result is a nil error.
+func NewErrUnauthorized(err error) error {
+	if err == nil {
 		return nil
 	}
 	return &ErrUnauthorized{err: err}

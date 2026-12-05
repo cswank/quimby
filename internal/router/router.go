@@ -1,6 +1,7 @@
 package router
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 
@@ -135,20 +136,20 @@ func (s *server) doLogin(w http.ResponseWriter, req *http.Request) error {
 
 	usr, err := s.user.Get(username)
 	if err != nil {
-		return err
+		return errors.NewErrUnauthorized(fmt.Errorf("login %s: get user: %w", username, err))
 	}
 
 	if err := bcrypt.CompareHashAndPassword(usr.Password, []byte(pw)); err != nil {
-		return err
+		return errors.NewErrUnauthorized(fmt.Errorf("login %s: password: %w", username, err))
 	}
 
 	otp, err := twofactor.TOTPFromBytes(usr.TFA, "quimby")
 	if err != nil {
-		return err
+		return errors.NewErrUnauthorized(fmt.Errorf("login %s: read two factor secret (are the keys in SEC51_KEYPATH the ones the user was created with?): %w", username, err))
 	}
 
 	if err := otp.Validate(token); err != nil {
-		return errors.NewErrUnauthorized(err)
+		return errors.NewErrUnauthorized(fmt.Errorf("login %s: two factor token: %w", username, err))
 	}
 
 	cookie, err := s.auth.GenerateCookie(username)
